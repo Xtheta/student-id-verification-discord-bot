@@ -175,3 +175,7 @@ Parts of this project were drafted with LLM coding assistants and then reviewed
 and tested by the maintainer. The bot itself does not use any LLM. Contributors
 who use LLM tools must follow [`LLM_POLICY.md`](LLM_POLICY.md): above all, never
 give an LLM a real Academic ID, student numbers or secrets.
+
+## License
+
+MIT, see [`LICENSE`](LICENSE).
