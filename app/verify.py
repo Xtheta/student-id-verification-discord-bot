@@ -270,7 +270,7 @@ def verify_pdf(
         del layout_text, raw_text
 
     if not parsed.role_ok:
-        return Result(REVIEW, "not_undergraduate")
+        return Result(REVIEW, "role_not_allowed")
     if not parsed.institution_ok:
         return Result(REVIEW, "wrong_department")
     if parsed.expiry is None:

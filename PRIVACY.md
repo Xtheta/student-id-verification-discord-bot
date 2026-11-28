@@ -18,6 +18,7 @@ not use `/verify`: ask a moderator to verify you another way.
 - It was downloaded recently (by default within the last hour) and has not been edited.
 - "Ιδιότητα Δικαιούχου" is ΠΡΟΠΤΥΧΙΑΚΟΣ, the department is Computer Engineering and
   Informatics at the University of Patras, and the card has not expired.
+  <!-- Server admins: change this line to match your ALLOWED_ROLES, UNIVERSITY and DEPARTMENT. -->
 
 ## What the bot keeps
 

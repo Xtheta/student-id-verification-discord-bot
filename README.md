@@ -1,7 +1,14 @@
-# CEID student verification bot
+# Student ID verification Discord bot
 
 One slash command, `/verify <pdf>`, that checks a Gov.gr Wallet Academic ID PDF
-and gives the student role to CEID undergraduates.
+and gives a student role in your Discord server.
+
+It works for **any Greek university and department**, and for undergraduate
+(ΠΡΟΠΤΥΧΙΑΚΟΣ) or postgraduate (ΜΕΤΑΠΤΥΧΙΑΚΟΣ) students, or both. Every Academic
+ID in Gov.gr Wallet is sealed by the same Ministry, so only the three settings
+in [Use it for your university](#use-it-for-your-university) change. Out of the
+box it is set up for undergraduates of the Department of Computer Engineering
+and Informatics (CEID), University of Patras.
 
 **Never commit a real Academic ID PDF** (or any text extracted from one). It holds
 the student's name, student number, address and photo. `.gitignore` and
@@ -26,7 +33,7 @@ LLM_POLICY.md     how LLM tools were used, and the rules for contributors who us
 | Outcome | When |
 |---|---|
 | **rejected** | not a PDF, > 1 MB, no / broken / multiple signatures, signature does not cover the whole file, chain does not reach the pinned HARICA root through the pinned eSeal CA, signer is not `VATEL-997001671` / `Ministry of Digital Governance`, signer or timestamp certificate revoked, no timestamp or timestamp not reaching the pinned APED root through the pinned APED TSA CA, signing time or timestamp older than the freshness window (default 1 hour, `MAX_AGE_MINUTES`) or in the future, the two more than 2 min apart, the exact same file already used (replay key = SHA-256 of the signature) |
-| **review** (mod channel) | signature fine but: the role cell is not exactly ΠΡΟΠΤΥΧΙΑΚΟΣ in both the layout and reading-order text, the "Τμήμα/Ινστιτούτο και Ίδρυμα/Φορέας" cell (all its wrapped lines, above and below a centred label; never text from other columns) does not contain both ΜΗΧΑΝΙΚΩΝ ΗΛΕΚΤΡΟΝΙΚΩΝ ΥΠΟΛΟΓΙΣΤΩΝ ΚΑΙ ΠΛΗΡΟΦΟΡΙΚΗΣ and ΠΑΝΕΠΙΣΤΗΜΙΟ ΠΑΤΡΩΝ, in both the layout and reading-order text, card expired, a field could not be read, the student number is already registered, or the OCSP/CRL servers did not answer (`revocation_unavailable`) |
+| **review** (mod channel) | signature fine but: the role cell is not exactly one of `ALLOWED_ROLES` in both the layout and reading-order text (`role_not_allowed`), the "Τμήμα/Ινστιτούτο και Ίδρυμα/Φορέας" cell (all its wrapped lines, above and below a centred label; never text from other columns) does not contain both `UNIVERSITY` and `DEPARTMENT`, in both the layout and reading-order text (`wrong_department`), card expired, a field could not be read, the student number is already registered, or the OCSP/CRL servers did not answer (`revocation_unavailable`) |
 | **accepted** | everything above passes; role added |
 
 HARICA is trusted only for the seal and APED only for the timestamp (separate
@@ -54,6 +61,57 @@ starts rejecting with `wrong_issuing_ca`: check the TSL and update the pin.
 an otherwise valid PDF goes to review as `revocation_unavailable`. These requests
 carry only the Ministry's and APED's certificate serial numbers, the same for
 every student, so they reveal nothing about who is verifying.
+
+## Use it for your university
+
+Three optional settings in your `.env` decide who gets the role. Leave them out
+and the CEID defaults apply.
+
+| Setting | What it is | Default |
+|---|---|---|
+| `ALLOWED_ROLES` | accepted values of the "Ιδιότητα Δικαιούχου" field, comma-separated | `ΠΡΟΠΤΥΧΙΑΚΟΣ` |
+| `UNIVERSITY` | text that must appear in the "Τμήμα/Ινστιτούτο και Ίδρυμα/Φορέας" field | `ΠΑΝΕΠΙΣΤΗΜΙΟ ΠΑΤΡΩΝ` |
+| `DEPARTMENT` | text that must also appear there; empty means every department | `ΜΗΧΑΝΙΚΩΝ ΗΛΕΚΤΡΟΝΙΚΩΝ ΥΠΟΛΟΓΙΣΤΩΝ ΚΑΙ ΠΛΗΡΟΦΟΡΙΚΗΣ` |
+
+Accents, upper/lower case and extra spaces do not matter (`Μεταπτυχιακός` equals
+`ΜΕΤΑΠΤΥΧΙΑΚΟΣ`), but the words must otherwise match the card exactly.
+
+To set it up for your own server:
+
+1. Open a student's Academic ID in Gov.gr Wallet (your own is fine) and note
+   the "Ιδιότητα Δικαιούχου" value and the university and department words in
+   "Τμήμα/Ινστιτούτο και Ίδρυμα/Φορέας".
+2. Put them in `.env`. For example, undergraduate and postgraduate students of
+   one department:
+
+   ```
+   ALLOWED_ROLES=ΠΡΟΠΤΥΧΙΑΚΟΣ,ΜΕΤΑΠΤΥΧΙΑΚΟΣ
+   UNIVERSITY=ΕΘΝΙΚΟ ΚΑΙ ΚΑΠΟΔΙΣΤΡΙΑΚΟ ΠΑΝΕΠΙΣΤΗΜΙΟ ΑΘΗΝΩΝ
+   DEPARTMENT=ΠΛΗΡΟΦΟΡΙΚΗΣ ΚΑΙ ΤΗΛΕΠΙΚΟΙΝΩΝΙΩΝ
+   ```
+
+   or every undergraduate of a university, whatever the department:
+
+   ```
+   ALLOWED_ROLES=ΠΡΟΠΤΥΧΙΑΚΟΣ
+   UNIVERSITY=ΑΡΙΣΤΟΤΕΛΕΙΟ ΠΑΝΕΠΙΣΤΗΜΙΟ ΘΕΣΣΑΛΟΝΙΚΗΣ
+   DEPARTMENT=
+   ```
+
+3. Check it before going live. Start the bot on a test server
+   (`ENV_FILE=.env.test`, see below) and `/verify` with a fresh PDF, or run
+   `uv run python scripts/diagnose_real_pdf.py /path/to/academic-id.pdf`, which
+   uses the same settings and prints only yes/no checks, never the card's text.
+   If the role or department does not match, the PDF goes to review with
+   `role_not_allowed` or `wrong_department` instead of being accepted.
+4. Change the wording that mentions CEID in `PRIVACY.md` before posting it in
+   your server.
+
+The examples above show the shape of the settings; copy the exact words from a
+real card. Only CEID undergraduate cards have been tested with real documents.
+If a department name wraps onto two lines on the card, that is fine: the bot
+joins the lines before comparing. Choose text that is unique to your department
+(for example `ΦΥΣΙΚΗΣ` alone would also match `ΙΑΤΡΙΚΗΣ ΦΥΣΙΚΗΣ` elsewhere).
 
 ## Run the bot
 
@@ -154,8 +212,8 @@ runs as uid 10001, so create the data folder first with
 - **"Delete the bytes" is best effort.** Python drops the reference and the
   memory is freed, but it is not zeroed, and Discord keeps its own copy.
 - **Exact match on the role field.** The possible values of "Ιδιότητα Δικαιούχου"
-  are not published, so the field must equal ΠΡΟΠΤΥΧΙΑΚΟΣ exactly; any other
-  value goes to a moderator for review.
+  are not published, so the field must equal one of `ALLOWED_ROLES` exactly; any
+  other value goes to a moderator for review.
 - **No official verifier for us.** The Ministry's "Έλεγχος Ακαδημαϊκής Ιδιότητας"
   web service is offered to other organisations' systems through the
   government interoperability centre, not to private projects like this one.

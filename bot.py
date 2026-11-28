@@ -1,4 +1,4 @@
-"""CEID student verification bot: one slash command, /verify <pdf>.
+"""Student verification bot for Greek universities: one slash command, /verify <pdf>.
 
 Logs status and reason codes only. Never logs, stores, or echoes document contents.
 """
@@ -182,7 +182,7 @@ def preflight(guild, role_id: int, mod_channel_id: int) -> dict[str, bool]:
 
 @app_commands.command(
     name="verify",
-    description="Verify as a CEID undergraduate with your Gov.gr Wallet Academic ID PDF",
+    description="Verify your student status with your Gov.gr Wallet Academic ID PDF",
 )
 @app_commands.describe(pdf="Academic ID PDF freshly downloaded from Gov.gr Wallet")
 @app_commands.guild_only()
@@ -272,6 +272,14 @@ def main() -> None:
 
     load_dotenv(os.environ.get("ENV_FILE", ".env"))
     config.set_max_age_minutes(os.environ.get("MAX_AGE_MINUTES"))
+    try:
+        config.set_eligibility(
+            roles=os.environ.get("ALLOWED_ROLES"),
+            university=os.environ.get("UNIVERSITY"),
+            department=os.environ.get("DEPARTMENT"),
+        )
+    except ValueError as e:
+        raise SystemExit(str(e))
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",

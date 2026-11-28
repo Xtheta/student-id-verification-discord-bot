@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
@@ -32,8 +34,8 @@ MAX_SKEW = timedelta(minutes=2)          # max gap between signing time and time
 FUTURE_TOLERANCE = timedelta(minutes=2)  # allowed clock drift into the future
 MAX_BYTES = 1_000_000
 
-# --- Required Academic ID Field Values ---
-REQUIRED_ROLE = "ΠΡΟΠΤΥΧΙΑΚΟΣ"
+# --- Accepted Academic ID Field Values (defaults; override with set_eligibility) ---
+ALLOWED_ROLES: tuple[str, ...] = ("ΠΡΟΠΤΥΧΙΑΚΟΣ",)  # exact "Ιδιότητα Δικαιούχου" values
 REQUIRED_UNIVERSITY = "ΠΑΝΕΠΙΣΤΗΜΙΟ ΠΑΤΡΩΝ"
 REQUIRED_DEPARTMENT = "ΜΗΧΑΝΙΚΩΝ ΗΛΕΚΤΡΟΝΙΚΩΝ ΥΠΟΛΟΓΙΣΤΩΝ ΚΑΙ ΠΛΗΡΟΦΟΡΙΚΗΣ"
 REQUIRED_INSTITUTION_PARTS = (REQUIRED_UNIVERSITY, REQUIRED_DEPARTMENT)
@@ -108,6 +110,41 @@ def max_age_text() -> str:
         hours = minutes // 60
         return "1 hour" if hours == 1 else f"{hours} hours"
     return f"{minutes} minutes"
+
+
+def normalize(s: str) -> str:
+    """Upper-case, strip Greek accents, collapse whitespace (same as fields.norm)."""
+    decomposed = unicodedata.normalize("NFD", s.replace("\u00a0", " "))
+    stripped = "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+    return re.sub(r"\s+", " ", stripped.upper()).strip()
+
+
+def set_eligibility(
+    roles: str | None = None,
+    university: str | None = None,
+    department: str | None = None,
+) -> None:
+    """Override who is accepted, from ALLOWED_ROLES / UNIVERSITY / DEPARTMENT (called at startup).
+
+    `roles` is comma-separated. Values are compared without accents or case.
+    An unset (None) value keeps the default. DEPARTMENT may be set to an empty
+    string to accept every department of the university; UNIVERSITY may not be empty.
+    """
+    global ALLOWED_ROLES, REQUIRED_UNIVERSITY, REQUIRED_DEPARTMENT, REQUIRED_INSTITUTION_PARTS
+    if roles is not None:
+        parsed = tuple(normalize(r) for r in roles.split(",") if r.strip())
+        if not parsed:
+            raise ValueError("ALLOWED_ROLES must list at least one role")
+        ALLOWED_ROLES = parsed
+    if university is not None:
+        if not university.strip():
+            raise ValueError("UNIVERSITY must not be empty")
+        REQUIRED_UNIVERSITY = normalize(university)
+    if department is not None:
+        REQUIRED_DEPARTMENT = normalize(department)
+    REQUIRED_INSTITUTION_PARTS = tuple(
+        p for p in (REQUIRED_UNIVERSITY, REQUIRED_DEPARTMENT) if p
+    )
 
 
 def replay_ttl_seconds() -> float:

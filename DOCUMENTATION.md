@@ -268,8 +268,8 @@ def extract_text(data: bytes, layout: bool = True) -> str:
 
 ```python
     role_ok = (
-        cell_after(text, ROLE) == config.REQUIRED_ROLE
-        and cell_after(raw_text, ROLE) == config.REQUIRED_ROLE
+        cell_after(text, ROLE) in config.ALLOWED_ROLES
+        and cell_after(raw_text, ROLE) in config.ALLOWED_ROLES
     )
 
     inst_layout = cell_block_after(text, INSTITUTION) or ""

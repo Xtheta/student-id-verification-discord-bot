@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app import fields
+from app import config, fields
 from conftest import FAKE_TEXT
 
 
@@ -27,7 +27,7 @@ def test_accents_and_case_do_not_matter():
 
 
 @pytest.mark.parametrize("role", ["ΜΕΤΑΠΤΥΧΙΑΚΟΣ", "ΑΠΟΦΟΙΤΟΣ", "ΑΛΛΟ"])
-def test_other_roles_are_not_undergraduate(role):
+def test_other_roles_are_not_allowed(role):
     assert not fields.parse(FAKE_TEXT.replace("ΠΡΟΠΤΥΧΙΑΚΟΣ", role)).role_ok
 
 
@@ -224,3 +224,45 @@ def test_layout_map_shows_structure_only():
     joined = " ".join(rows)
     assert "ROLE" in joined and "L1" in joined and "D" in joined
     assert "1099999" not in joined and "ABCD" not in joined and "ΚΑΠΟΥ" not in joined
+
+
+@pytest.fixture
+def eligibility(monkeypatch):
+    """Let a test change who is accepted; the defaults come back afterwards."""
+    for name in ("ALLOWED_ROLES", "REQUIRED_UNIVERSITY", "REQUIRED_DEPARTMENT",
+                 "REQUIRED_INSTITUTION_PARTS"):
+        monkeypatch.setattr(config, name, getattr(config, name))
+    return config.set_eligibility
+
+
+def test_several_roles_can_be_allowed(eligibility):
+    eligibility(roles="Προπτυχιακός, Μεταπτυχιακός")
+    assert fields.parse(FAKE_TEXT).role_ok
+    assert fields.parse(FAKE_TEXT.replace("ΠΡΟΠΤΥΧΙΑΚΟΣ", "ΜΕΤΑΠΤΥΧΙΑΚΟΣ")).role_ok
+    assert not fields.parse(FAKE_TEXT.replace("ΠΡΟΠΤΥΧΙΑΚΟΣ", "ΑΠΟΦΟΙΤΟΣ")).role_ok
+
+
+def test_other_university_and_department(eligibility):
+    t = (FAKE_TEXT.replace("ΜΗΧΑΝΙΚΩΝ ΗΛΕΚΤΡΟΝΙΚΩΝ ΥΠΟΛΟΓΙΣΤΩΝ ΚΑΙ", "ΦΥΣΙΚΗΣ")
+         .replace("ΠΛΗΡΟΦΟΡΙΚΗΣ - ΠΑΝΕΠΙΣΤΗΜΙΟ ΠΑΤΡΩΝ", "- ΠΑΝΕΠΙΣΤΗΜΙΟ ΙΩΑΝΝΙΝΩΝ"))
+    assert not fields.parse(t).institution_ok
+    eligibility(university="Πανεπιστήμιο Ιωαννίνων", department="Φυσικής")
+    assert fields.parse(t).institution_ok
+    assert not fields.parse(FAKE_TEXT).institution_ok
+
+
+def test_empty_department_accepts_whole_university(eligibility):
+    t = FAKE_TEXT.replace("ΜΗΧΑΝΙΚΩΝ ΗΛΕΚΤΡΟΝΙΚΩΝ ΥΠΟΛΟΓΙΣΤΩΝ ΚΑΙ", "ΦΥΣΙΚΗΣ").replace(
+        "ΠΛΗΡΟΦΟΡΙΚΗΣ - ", "- ")
+    assert not fields.parse(t).institution_ok
+    eligibility(department="")
+    assert fields.parse(t).institution_ok
+
+
+def test_unset_values_keep_defaults_and_bad_values_refused(eligibility):
+    eligibility(None, None, None)
+    assert config.ALLOWED_ROLES == ("ΠΡΟΠΤΥΧΙΑΚΟΣ",)
+    with pytest.raises(ValueError):
+        eligibility(roles=" , ")
+    with pytest.raises(ValueError):
+        eligibility(university="  ")

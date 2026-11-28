@@ -49,7 +49,7 @@ def test_replay_key_same_file_same_key_new_download_new_key(pki, signed):
 
 def test_valid_signature_with_wrong_role_goes_to_review(pki, signed):
     r = run(signed, pki.trust(), text=FAKE_TEXT.replace("ΠΡΟΠΤΥΧΙΑΚΟΣ", "ΜΕΤΑΠΤΥΧΙΑΚΟΣ"))
-    assert (r.status, r.reason) == (REVIEW, "not_undergraduate")
+    assert (r.status, r.reason) == (REVIEW, "role_not_allowed")
 
 
 def test_expired_goes_to_review(pki, signed):
@@ -216,7 +216,7 @@ def test_production_issuing_ca_pins_load():
 def test_revocation_unavailable_still_reports_field_problems_first(crl_pki):
     p, data = crl_pki
     r = run(data, p.trust(), text=FAKE_TEXT.replace("ΠΡΟΠΤΥΧΙΑΚΟΣ", "ΜΕΤΑΠΤΥΧΙΑΚΟΣ"))
-    assert (r.status, r.reason) == (REVIEW, "not_undergraduate")
+    assert (r.status, r.reason) == (REVIEW, "role_not_allowed")
 
 
 

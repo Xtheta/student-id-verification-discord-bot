@@ -8,8 +8,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import fields  # noqa: E402
+from app import config, fields  # noqa: E402
 from app.verify import extract_text, signature_times, verify_pdf  # noqa: E402
+
+try:  # use the same ALLOWED_ROLES / UNIVERSITY / DEPARTMENT as the bot
+    import os
+    from dotenv import load_dotenv
+    load_dotenv(os.environ.get("ENV_FILE", ".env"))
+    config.set_eligibility(os.environ.get("ALLOWED_ROLES"), os.environ.get("UNIVERSITY"),
+                           os.environ.get("DEPARTMENT"))
+except ImportError:
+    pass
 
 data = Path(sys.argv[1]).read_bytes()
 t = signature_times(data)
@@ -26,8 +35,8 @@ for layout in (True, False):
         idx = fields.ALL_LABELS.index(lab) if lab in fields.ALL_LABELS else lab
         print(f"  {idx!s:>11} {flags}")
 print("\nlayout map (row offset from role row, then column:class per cell;")
-print(" L<n>=known label n, ROLE=ΠΡΟΠΤΥΧΙΑΚΟΣ, D<digits>=which of ΤΜΗΜΑ/ΜΗΧΑΝΙΚΩΝ/")
-print(" ΗΛΕΚΤΡΟΝΙΚΩΝ/ΥΠΟΛΟΓΙΣΤΩΝ/ΠΛΗΡΟΦΟΡΙΚΗΣ (0-4) it holds, U=ΠΑΝΕΠΙΣΤΗΜΙΟ ΠΑΤΡΩΝ)")
+print(" L<n>=known label n, ROLE=an allowed role, D<digits>=which words of ΤΜΗΜΑ +")
+print(" DEPARTMENT it holds (0=ΤΜΗΜΑ, 1..=department words), U=UNIVERSITY)")
 for row in fields.layout_map(extract_text(data, layout=True)):
     print("  " + row)
 del data

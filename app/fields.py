@@ -279,8 +279,8 @@ def parse(text: str, raw_text: str | None = None) -> Fields:
             raise FieldError(f"field_missing_{code}")
 
     role_ok = (
-        cell_after(text, ROLE) == config.REQUIRED_ROLE
-        and cell_after(raw_text, ROLE) == config.REQUIRED_ROLE
+        cell_after(text, ROLE) in config.ALLOWED_ROLES
+        and cell_after(raw_text, ROLE) in config.ALLOWED_ROLES
     )
 
     inst_layout = cell_block_after(text, INSTITUTION) or ""
@@ -307,7 +307,6 @@ def parse(text: str, raw_text: str | None = None) -> Fields:
 
 # --- Privacy-Safe Structure Diagnostics (booleans & column classes only) ---
 
-_DEPT_WORDS = ("ΤΜΗΜΑ", "ΜΗΧΑΝΙΚΩΝ", "ΗΛΕΚΤΡΟΝΙΚΩΝ", "ΥΠΟΛΟΓΙΣΤΩΝ", "ΠΛΗΡΟΦΟΡΙΚΗΣ")
 
 
 def _cell_class(cell: str) -> str:
@@ -316,9 +315,10 @@ def _cell_class(cell: str) -> str:
         if _LABEL_RES[lab].match(cell):
             return f"L{k}"
     n = norm(cell)
-    if n == config.REQUIRED_ROLE:
+    if n in config.ALLOWED_ROLES:
         return "ROLE"
-    tags = "".join(str(k) for k, w in enumerate(_DEPT_WORDS) if w in n.split())
+    dept_words = ["ΤΜΗΜΑ", *norm(config.REQUIRED_DEPARTMENT).split()]
+    tags = "".join(str(k) for k, w in enumerate(dept_words) if w in n.split())
     if norm(config.REQUIRED_UNIVERSITY) in n:
         tags += "U"
     return f"D{tags}" if tags else "OTHER"
@@ -353,12 +353,12 @@ def shape_report(text: str) -> dict[str, dict[str, bool]]:
             "has_number": bool(v and _AM_RE.search(v)),
         }
 
-    required = config.REQUIRED_ROLE
+    allowed = config.ALLOWED_ROLES
     seg_role = seg.get(ROLE, "")
     rep["role_checks"] = {
-        "cell_exact": cell_after(text, ROLE) == required,
-        "segment_exact": seg_role == required,
-        "segment_starts_with": seg_role.split()[:1] == [required],
+        "cell_exact": cell_after(text, ROLE) in allowed,
+        "segment_exact": seg_role in allowed,
+        "segment_starts_with": any(seg_role.startswith(r) for r in allowed),
     }
 
     lines = [_fold(line) for line in text.splitlines()]
@@ -374,7 +374,6 @@ def shape_report(text: str) -> dict[str, dict[str, bool]]:
         "row_below_role": bool(role_hit and inst_hit and 0 < inst_hit[0] - role_hit[0] <= 2),
         "block_university": uni in block,
         "block_department": dept in block,
-        "block_word_informatics": "ΠΛΗΡΟΦΟΡΙΚΗΣ" in block,
         "block_multiline": block != first_cell,
         "block_starts_above_label": bool(block) and not block.startswith(first_cell or "\0"),
         "segment_university": uni in seg_inst,

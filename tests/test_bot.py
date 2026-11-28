@@ -125,10 +125,10 @@ def test_accepted_adds_role(env):
 
 def test_review_posts_to_mod_channel(env):
     deps, ch = env
-    out, member, inter = call(deps, ch, Result("review", "not_undergraduate"))
-    assert out == "review:not_undergraduate"
+    out, member, inter = call(deps, ch, Result("review", "role_not_allowed"))
+    assert out == "review:role_not_allowed"
     assert member.roles == []
-    assert ch.sent == ["<@1> needs manual review: not_undergraduate"]
+    assert ch.sent == ["<@1> needs manual review: role_not_allowed"]
 
 
 def test_mod_channel_failure_still_replies_to_user(env, caplog):
@@ -139,8 +139,8 @@ def test_mod_channel_failure_still_replies_to_user(env, caplog):
 
     ch.send = broken_send
     caplog.set_level(logging.INFO)
-    out, member, inter = call(deps, ch, Result("review", "not_undergraduate"))
-    assert out == "review:not_undergraduate"
+    out, member, inter = call(deps, ch, Result("review", "role_not_allowed"))
+    assert out == "review:role_not_allowed"
     assert inter.followup.sent == [(bot.MESSAGES["review"], True)]
     assert any("mod_notify_failed_RuntimeError" in r.getMessage() for r in caplog.records)
 
