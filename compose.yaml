@@ -1,0 +1,17 @@
+# Optional Linux hosting. Read-only root filesystem, no swap, only /data is writable.
+services:
+  bot:
+    build: .
+    env_file: .env
+    environment:
+      DB_PATH: /data/students.sqlite3
+    read_only: true
+    tmpfs:
+      - /tmp:size=1m,mode=1777
+    volumes:
+      - ./data:/data
+    mem_limit: 256m
+    memswap_limit: 256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped

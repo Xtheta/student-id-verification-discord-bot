@@ -1,0 +1,24 @@
+# Personal documents and anything extracted from them. Never commit these.
+*.pdf
+*.txt
+academic-id*
+
+# Secrets and per-server settings (only the template is public)
+.env
+.env.*
+!.env.example
+
+# Databases (hold HMACs of student numbers)
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
+data/
+
+# Local tooling
+CLAUDE.md
+.venv/
+__pycache__/
+.pytest_cache/
+.DS_Store
